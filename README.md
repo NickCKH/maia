@@ -355,8 +355,10 @@ dashboard never import.
 
 `maia backtest flies` backtests SOFR forward flies on NSS residuals and writes
 `data/backtests/flies_<last date>_z<..>_hl<..>.html` with the trades. Options: `--years 5`, `--z 5`,
-`--half-life 15` (0 = no filter), `--lag 0`, `--no-grid`, `--out`, `--no-open`. The code is in
-`backtest/flies.py` and `backtest/fly_report.py`.
+`--half-life 15` (0 = no filter), `--lag 0`, `--no-grid`, `--out`, `--no-open`. Each run also writes a
+plain-text `.txt` copy of the results next to the HTML report. The code is in `backtest/flies.py` and
+`backtest/fly_report.py`. The 5-year run from Dec 2021 to Dec 2026, with comments, is in
+[`docs/backtests/flies_2021-12_to_2026-12_z5_hl15.txt`](docs/backtests/flies_2021-12_to_2026-12_z5_hl15.txt).
 
 * **Data.** The raw par swaps go through the real-time bad-print filter, so there's no hindsight.
   Forwards are built on the node grid. A daily NSS fit gives the residuals, and each point's z-score

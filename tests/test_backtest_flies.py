@@ -11,7 +11,7 @@ from maia.backtest.flies import (
     simulate,
     summary,
 )
-from maia.backtest.fly_report import build_report
+from maia.backtest.fly_report import build_report, build_text
 
 POINTS = ["1y1y", "2y1y", "3y1y", "4y1y", "5y1y"]
 PAIRS = [(1, 2), (2, 3), (3, 4), (4, 5), (5, 6)]
@@ -95,3 +95,5 @@ def test_report_builds():
     lag = simulate(data, FlyParams(years=2, lag=1))
     text = build_report(res, lag, None)
     assert "PCA-weighted" in text and "NSS-weighted" in text and "Read this first" in text
+    plain = build_text(res, lag, None)
+    assert "RESULTS" in plain and "Trade log:" in plain and plain.isascii()

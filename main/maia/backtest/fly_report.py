@@ -145,8 +145,83 @@ def build_report(res: FlyResult, lagged: FlyResult | None = None, grid: pd.DataF
     return "".join(parts)
 
 
+def _plain_usd(v) -> str:
+    return usd(v).replace("−", "-")
+
+
+def build_text(res: FlyResult, lagged: FlyResult | None = None, grid: pd.DataFrame | None = None) -> str:
+    """Plain-text version of the report (ASCII, fixed-width tables): rules, results, sensitivity, by fly,
+    trade log. Holds no market rate levels, only residuals (bp), weights and P&L."""
+    p = res.params
+    hl = "none" if p.max_half_life is None else f"{p.max_half_life:g} days"
+    out = [
+        "SOFR forward flies: NSS-residual signal, PCA- vs NSS-weighted",
+        "=" * 64,
+        f"Window          {res.start:%Y-%m-%d} to {res.end:%Y-%m-%d}",
+        "Flies           12 adjacent forwards on the node grid (1y1y ... 25y5y)",
+        f"Entry           |z(belly) - z(left) - z(right)| >= {p.z_entry:g} on NSS residual z-scores",
+        f"Half-life cap   {hl} (AR(1) on the fly residual, trailing {p.hl_window} days)",
+        f"Exit            back at the trailing mean, or 2 x half-life (max {p.max_hold} days)",
+        f"Entry close     signal day + {p.lag}",
+        f"Size            ${p.dv01:,.0f} per bp on the belly; weights fixed at entry",
+        "Weights         PCA: zero raw PC1/PC2 (rolling 261d PCA of forwards); "
+        "NSS: zero NSS level/slope (b0, b1)",
+        "Costs           par-swap replication (sum |par DV01| per belly DV01) x bid/offer, round trip",
+        "Data            raw SOFR par swaps, real-time bad-print filter (no hindsight); no carry or roll",
+        "",
+        "RESULTS",
+        "-" * 64,
+    ]
+    rows = []
+    for s in SCHEMES:
+        sm = summary(res, s)
+        t = res.trades[res.trades["scheme"] == s] if len(res.trades) else res.trades
+        rows.append({
+            "scheme": s.upper(), "trades": sm["trades"], "days": event_count(t),
+            "gross": _plain_usd(sm["total_pnl"]), "net@0.1bp": _plain_usd(sm["net@0.1bp"]),
+            "net@0.2bp": _plain_usd(sm["net@0.2bp"]),
+            "gross lag+1": _plain_usd(summary(lagged, s)["total_pnl"]) if lagged is not None else "-",
+            "hit": f"{sm['hit_rate']:.0%}" if np.isfinite(sm["hit_rate"]) else "-",
+            "avg trade": _plain_usd(sm["avg_trade"]), "sharpe": f"{sm['sharpe']:.2f}",
+            "max dd": _plain_usd(sm["max_dd"]), "avg days": f"{sm['avg_days']:.1f}",
+            "avg HL": f"{sm['avg_half_life']:.1f}", "par legs": f"{sm['avg_par_legs']:.1f}"})
+    out.append(pd.DataFrame(rows).to_string(index=False))
+    out.append("(days = distinct signal days; par legs = par-swap DV01 per unit belly DV01)")
+    if grid is not None and len(grid):
+        net = [c for c in grid.columns if c.startswith("net@")][0]
+        g = grid.copy()
+        g["gross"] = g["total_pnl"].map(_plain_usd)
+        g[net] = g[net].map(_plain_usd)
+        g["hit"] = g["hit_rate"].map(lambda v: f"{v:.0%}" if np.isfinite(v) else "-")
+        g["scheme"] = g["scheme"].str.upper()
+        out += ["", "SENSITIVITY (threshold x half-life cap x entry lag)", "-" * 64,
+                g[["z_entry", "max_half_life", "lag", "scheme", "trades", "gross", net, "hit"]]
+                .to_string(index=False)]
+    tr = res.trades
+    for s in SCHEMES:
+        t = tr[tr["scheme"] == s] if len(tr) else tr
+        if t.empty:
+            continue
+        by = t.groupby("fly", sort=False).agg(trades=("pnl", "size"), gross=("pnl", "sum"),
+                                              net=("net@0.2bp", "sum"), hit=("pnl", lambda x: (x > 0).mean()))
+        by["gross"], by["net"] = by["gross"].map(_plain_usd), by["net"].map(_plain_usd)
+        by["hit"] = by["hit"].map(lambda v: f"{v:.0%}")
+        by = by.rename(columns={"net": "net@0.2bp"})
+        log = t.sort_values("signal_date").assign(
+            signal=t["signal_date"].dt.strftime("%Y-%m-%d"), entry=t["entry_date"].dt.strftime("%Y-%m-%d"),
+            pnl_=t["pnl"].map(_plain_usd), net_=t["net@0.2bp"].map(_plain_usd))
+        log = log[["fly", "side", "signal", "entry", "days", "score", "half_life", "w_left", "w_right",
+                   "entry_value_bp", "mean_bp", "exit_value_bp", "pnl_", "net_", "exit_reason"]].rename(
+            columns={"pnl_": "pnl", "net_": "net@0.2bp", "half_life": "HL", "entry_value_bp": "resid_bp",
+                     "exit_value_bp": "exit_bp"})
+        out += ["", f"{SCHEMES[s].upper()}", "-" * 64, "By fly:", by.to_string(), "", "Trade log:",
+                log.to_string(index=False, float_format=lambda v: f"{v:.2f}")]
+    return "\n".join(out) + "\n"
+
+
 def write_report(res: FlyResult, path: Path, lagged: FlyResult | None = None, grid: pd.DataFrame | None = None) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(build_report(res, lagged, grid), encoding="utf-8")
+    path.with_suffix(".txt").write_text(build_text(res, lagged, grid), encoding="utf-8")
     return path
