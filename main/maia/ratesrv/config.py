@@ -10,6 +10,7 @@ import yaml
 
 from maia import settings
 from maia.analytics.forwards import node_pairs, parse_fwd
+from maia.analytics.nss import NSSSettings
 from maia.universe import _STEM_RE, AssetSpec, Universe
 
 DEFAULT_STORE_YEARS = 10
@@ -79,6 +80,12 @@ class PCAParams:
 
 
 @dataclass(frozen=True)
+class FairValueParams:
+    model: str = "nss"                                       # "nss" (Nelson-Siegel-Svensson) or "pca"
+    nss: NSSSettings = field(default_factory=NSSSettings)   # NSS fit settings (see analytics/nss.py)
+
+
+@dataclass(frozen=True)
 class ForwardParams:
     enabled: bool = False
     grid: str | tuple[str, ...] = "nodes"  # "nodes" = forwards between quoted tenors, or explicit labels
@@ -93,6 +100,7 @@ class RatesRVConfig:
     panel: PanelParams = field(default_factory=PanelParams)
     pca: PCAParams = field(default_factory=PCAParams)
     forwards: ForwardParams = field(default_factory=ForwardParams)
+    fair_value: FairValueParams = field(default_factory=FairValueParams)
     curves: dict[str, CurveSpec] = field(default_factory=dict)
 
     @property
@@ -192,6 +200,30 @@ def _forwards(raw: dict | None, errors: list[str]) -> ForwardParams:
     return ForwardParams(enabled=bool(raw.get("enabled", False)), grid=grid)
 
 
+def _fair_value(raw: dict | None, errors: list[str]) -> FairValueParams:
+    raw = dict(raw or {})
+    model = str(raw.pop("model", "nss"))
+    if model not in ("nss", "pca"):
+        errors.append(f"fair_value.model: must be nss or pca, got {model!r}")
+        model = "nss"
+    names = {f.name for f in fields(NSSSettings)}
+    kw = {}
+    for key, value in raw.items():
+        if key not in names:
+            errors.append(f"fair_value: unknown setting {key!r}")
+            continue
+        try:
+            kw[key] = int(value) if key == "tau_points" else float(value)
+        except (TypeError, ValueError) as exc:
+            errors.append(f"fair_value.{key}: {exc}")
+    s = NSSSettings(**kw)
+    if not 0 < s.tau_min < s.tau_max:
+        errors.append("fair_value: need 0 < tau_min < tau_max")
+    if s.tau_points < 2 or s.min_ratio < 1 or s.stickiness < 0:
+        errors.append("fair_value: tau_points >= 2, min_ratio >= 1 and stickiness >= 0")
+    return FairValueParams(model=model, nss=s)
+
+
 def _check_forwards(spec: CurveSpec, fp: ForwardParams, n_factors: int, errors: list[str]) -> None:
     where = f"curve {spec.key!r} forwards"
     if spec.tenors and spec.years[0] > 1:
@@ -247,12 +279,13 @@ def load_config(universe: Universe, config_dir: Path | str | None = None) -> Rat
         raw = yaml.safe_load(f) or {}
 
     errors: list[str] = []
-    unknown = set(raw) - {"store_years", "panel", "pca", "forwards", "curves"}
+    unknown = set(raw) - {"store_years", "panel", "pca", "forwards", "fair_value", "curves"}
     if unknown:
         errors.append(f"unknown top-level setting(s) {sorted(unknown)}")
     panel = _panel(raw.get("panel"), errors)
     pca = _pca(raw.get("pca"), errors)
     fwd = _forwards(raw.get("forwards"), errors)
+    fv = _fair_value(raw.get("fair_value"), errors)
     curves: dict[str, CurveSpec] = {}
     for key, c in (raw.get("curves") or {}).items():
         spec = _curve(str(key), c, universe, errors)
@@ -266,4 +299,4 @@ def load_config(universe: Universe, config_dir: Path | str | None = None) -> Rat
     if errors:
         raise RatesRVConfigError("Invalid ratesrv config:\n  " + "\n  ".join(errors))
     return RatesRVConfig(store_years=int(raw.get("store_years", DEFAULT_STORE_YEARS)), panel=panel, pca=pca,
-                         forwards=fwd, curves=curves)
+                         forwards=fwd, fair_value=fv, curves=curves)

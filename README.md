@@ -67,13 +67,16 @@ maia/
 │   │   ├── momentum.py         Move segmentation + 0-100 momentum grade
 │   │   ├── curve_pca.py        Rolling yield-curve PCA: fit, level/slope/curvature factors, 3-PC rebuild, z
 │   │   ├── forwards.py         Bootstrap discount factors from par OIS, forward swap rates (e.g. 4y1y)
+│   │   ├── nss.py              Nelson-Siegel-Svensson fair-value curve, fitted day by day
+│   │   ├── flies.py            PCA-weighted (PC1/PC2-neutral) butterflies: weights, daily fly series
 │   │   ├── relationships.py    Correlation / beta / DTW between two assets
 │   │   ├── seasonality.py      Calendar-month seasonality grade, -100..+100
 │   │   └── spread.py           compute_combo for synthetic instruments
 │   ├── ratesrv/
 │   │   ├── config.py           Load + validate config/ratesrv.yaml: curves, tenors, panel settings
 │   │   ├── data.py             Curve-tenor store refresh → clean date × tenor panels + QC report
-│   │   └── pca.py              Rolling PCA over each panel → fair value, residuals, z, scores, loadings
+│   │   ├── pca.py              Rolling PCA over each panel → scores, loadings, raw eigenvectors (hedges)
+│   │   └── fair.py             Fair-value curve per panel (NSS or PCA) → fair value, residuals, z
 │   ├── seasonality/
 │   │   ├── config.py           Load + validate config/seasonality.yaml, benchmark lookup
 │   │   └── build.py            Seasonality store refresh + universe × 12 months → seasonality tables
@@ -189,13 +192,14 @@ that keep the grade's sign with at least half its size. Outputs:
 
 ## Rates RV
 
-PCA rich/cheap analysis of swap curves (USD SOFR OIS first). It has its own daily store,
+Rich/cheap analysis of swap curves (USD SOFR OIS first): points measured against a smooth
+Nelson-Siegel-Svensson fair-value curve, hedged with PCA-weighted flies. It has its own daily store,
 `data/ratesrv/daily/<CURVE>_<TENOR>.parquet`, which you can move with `MAIA_RATESRV_DATA_DIR`. Curves
 and tickers are set in `config/ratesrv.yaml`.
 
 ```
 maia ratesrv refresh   # pull every curve tenor from Bloomberg (10y requested), then build
-maia ratesrv build     # rebuild the clean panels and the rolling PCA from stored data only
+maia ratesrv build     # rebuild the clean panels, rolling PCA and fair-value curve from stored data only
 run_ratesrv.bat        # double-click version of `refresh`
 ```
 
@@ -204,14 +208,44 @@ header opens it in its own browser window, as Seasonality does, and later clicks
 For the chosen curve, view and as-of date it shows the items below. The **View** toggle switches the
 whole page between **Par swaps** and **Forwards** (bootstrapped from the par swaps, see below).
 
-* the actual curve against its 3-PC fair value, with an older curve (1W / 1M / 3M / 1Y ago) for comparison
+* the actual curve against its fair value (NSS by default), with an older curve (1W / 1M / 3M / 1Y ago)
+  for comparison
 * residuals per tenor in bp, where positive means cheap (rate above fair). Bars are coloured when
   |z| ≥ 1 and drawn strong when |z| ≥ 2. Cheap is orange and rich is blue, never red or green.
 * a table per tenor: rate, fair value, residual, z, 1-week change, 1-year residual range, loadings
 * the selected tenor's residual history with ±1σ and ±2σ bands, plus its z-score. With no row
   selected, it shows the tenor with the largest |z|.
+* a **fly builder**. You pick a left wing, a belly and a right wing (par tenors or forwards) and a
+  belly DV01. The wings are sized so the fly has no exposure to the rolling PCA's raw PC1 and PC2. The
+  builder shows:
+  * a trade ticket: the side and DV01 of each leg needed to fade the dislocation
+  * the fly's fair-value dislocation (bp per unit of belly DV01) and its z-score
+  * its PC3 exposure
+  * its history, using each day's weights
+
+  On days when the wings load almost the same way on PC1 and PC2, the weights explode (leverage
+  above 10×). Those days are left out of the history and the z-score, and the ticket warns if the
+  as-of date is one of them.
 * the PCA loadings on the as-of date, with each factor's share of variance, and the factor scores
   over time
+
+**Fair value (`fair_value:` in `config/ratesrv.yaml`, `analytics/nss.py`, `ratesrv/fair.py`).**
+
+* Each day, the par swaps are bootstrapped to zero rates at the quoted tenors and a
+  Nelson-Siegel-Svensson curve is fitted to them. The fit uses that day only, with no window.
+* Fair par rates and fair forwards both come from the fitted curve, so the par and forward views
+  agree.
+* For speed and stability, the two NSS decays are picked from a grid, with a small cost for moving
+  them from the previous day's values. Without that cost, the fitted shape jumps on about 1 SOFR day
+  in 5.
+* NSS is stiffer than a rolling 3-factor PCA, so dislocations stand out more. In forwards on
+  4 Dec 2026 they ran from −12 to +9 bp, against about ±2.5 bp with the PCA. Part of an NSS residual
+  is shape the 6 parameters can't follow, which tends to persist. Judge a dislocation by its z-score
+  against its own history rather than by raw bp.
+* `model: pca` switches back to the PCA's 3-factor rebuild. Either way, the rolling PCA keeps running
+  for the factor charts and the fly hedge ratios. Results are written to
+  `data/ratesrv/fair/<CURVE>{,_fwd}_{fair,resid,z}.parquet` and `<CURVE>_nss.parquet`, which holds the
+  daily NSS parameters and fit error.
 
 `build` writes these files per curve to `data/ratesrv/curves/`:
 

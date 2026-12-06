@@ -72,6 +72,7 @@ def cmd_seasonality(args) -> int:
 def cmd_ratesrv(args) -> int:
     from maia.ratesrv.config import load_config
     from maia.ratesrv.data import build_curves, refresh_store
+    from maia.ratesrv.fair import build_fair
     from maia.ratesrv.pca import build_pca
     from maia.universe import load_universe
 
@@ -91,6 +92,7 @@ def cmd_ratesrv(args) -> int:
             print(f"\n{key}: {res.info}")
             print(res.qc)
     build_pca(cfg, curves=curves, data_dir=args.data_dir)
+    build_fair(cfg, curves=curves, data_dir=args.data_dir)  # after PCA: the "pca" model reuses its output
     return 0
 
 

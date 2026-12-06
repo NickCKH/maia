@@ -188,6 +188,11 @@ body {
 /* RatesRV page: two charts per row, the scores strip full width */
 .maia-rv-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .maia-rv-full { margin-top: 10px; }
+/* Fly builder: controls + ticket on the left, fly history on the right */
+.maia-rv-fly { display: grid; grid-template-columns: 340px 1fr; gap: 10px; margin-top: 10px; }
+.maia-rv-fly-picks { display: flex; gap: 8px; margin: 6px 0 8px; }
+.maia-rv-fly .maia-control .dash-input-container { width: 160px; min-width: 160px; }
+.maia-rv-fly-card { margin-top: 10px; }
 .maia-rv-grid .ag-center-cols-viewport,
 .maia-rv-grid .ag-layout-auto-height .ag-center-cols-viewport { min-height: 0 !important; }
 .maia-rv-date .SingleDatePickerInput, .maia-rv-date .DateInput_input { height: 28px; font-family: inherit;

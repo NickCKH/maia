@@ -37,6 +37,7 @@ def rv_env(universe, config_dir, tmp_path, monkeypatch):
     from maia.analytics.forwards import forward_panel
     from maia.data import store
     from maia.ratesrv.data import panel_path
+    from maia.ratesrv.fair import build_fair
     from maia.ratesrv.pca import build_pca
 
     cfg = _env(universe, config_dir, tmp_path / "ratesrv", monkeypatch)
@@ -47,6 +48,8 @@ def rv_env(universe, config_dir, tmp_path, monkeypatch):
     store.write_frame_atomic(fwd, panel_path("USD_SOFR", view="fwd"))
     built = build_pca(cfg)
     assert set(built) == {("USD_SOFR", "par"), ("USD_SOFR", "fwd")}
+    fair = build_fair(cfg)["USD_SOFR"]
+    assert {"par", "fwd", "params"} <= set(fair)
     return panel
 
 
@@ -59,8 +62,13 @@ def test_snapshot_and_compare(rv_env):
     top = snap.loc[snap["z"].abs().idxmax()]
     assert top["tenor"] == "5Y" and top["resid"] > 3 and top["z"] > 2
     assert {"PC1", "PC2", "PC3", "resid_chg_1w", "resid_lo", "resid_hi"} <= set(snap.columns)
-    # a date between PCA days resolves to the previous one; a date before the first PCA day gives nothing
-    mid = rd.pca_dates("USD_SOFR")[50]
+    assert snap["fair"].notna().all() and rd.model_label() == "NSS"
+    # NSS needs no window, so it starts on the panel's first day (the rolling PCA a window later)
+    assert rd.dates("USD_SOFR")[0] == rv_env.index[0]
+    early = rd.snapshot("USD_SOFR", rv_env.index[5])
+    assert early["PC1"].isna().all() if "PC1" in early else True
+    # a date between fair-value days resolves to the previous one; a date before the first gives nothing
+    mid = rd.dates("USD_SOFR")[50]
     assert rd.snapshot("USD_SOFR", mid + pd.Timedelta(hours=12)).attrs["date"] == mid
     assert rd.snapshot("USD_SOFR", "2000-01-01").empty
     then, label = rd.compare_curve("USD_SOFR", snap.attrs["date"], "1M")
@@ -69,8 +77,8 @@ def test_snapshot_and_compare(rv_env):
 
 
 def test_forward_view_snapshot(rv_env):
-    """The 5Y par kink is magnified in the forward ending at 5Y (3y2y cheap). The forward starting at 5Y
-    moves the other way, but on a 7-point grid the PCA absorbs much of that into curvature."""
+    """The 5Y par kink is magnified in the forward ending at 5Y (3y2y cheap) and shows the other way in the
+    forward starting at 5Y (5y2y rich); NSS fair forwards come from the same daily fit as fair par."""
     from maia.dashboard import ratesrv_data as rd
 
     assert [o["value"] for o in rd.view_options()] == ["par", "fwd"]
@@ -112,6 +120,31 @@ def test_page_callbacks(rv_env):
     assert page.update_history([{"tenor": "7y3y"}], frows, "USD_SOFR", "fwd", date).layout.title.text.startswith("7y3y")
 
 
+def test_fly_builder(rv_env):
+    from maia.dashboard import ratesrv_data as rd
+    from maia.dashboard.app import create_app
+
+    create_app()
+    from maia.dashboard.pages import ratesrv as page
+
+    date = rv_env.index[-1].date().isoformat()
+    rows = page.update_main("USD_SOFR", "par", date, "")[2]
+    lo, l_val, _, b_val, _, r_val = page.fly_points(rows, None, None, None)
+    assert (l_val, b_val, r_val) == ("3Y", "5Y", "7Y")          # neighbours of the largest |z| (the 5Y kink)
+    assert [o["value"] for o in lo] == list(rv_env.columns)
+    assert page.fly_points(rows, "2Y", "10Y", "30Y")[1::2] == ("2Y", "10Y", "30Y")  # a valid pick is kept
+
+    s = rd.fly("USD_SOFR", "par", "3Y", "5Y", "7Y")
+    last = s.iloc[-1]
+    assert last["value"] > 2 and last["z"] > 2                   # the cheap 5Y belly
+    card, fig = page.update_fly("3Y", "5Y", "7Y", 10_000, date, "USD_SOFR", "par")
+    text = str(card)
+    assert "Receive 5Y" in text and "Pay 3Y" in text and "Pay 7Y" in text and "$10,000/bp" in text
+    assert isinstance(fig, go.Figure) and "3Y / 5Y / 7Y" in fig.layout.title.text
+    assert "different points" in str(page.update_fly("3Y", "3Y", "7Y", 10_000, date, "USD_SOFR", "par")[0])
+    assert rd.fly("USD_SOFR", "fwd", "2y1y", "3y2y", "5y2y")["value"].notna().any()
+
+
 def test_page_without_data(universe, config_dir, tmp_path, monkeypatch):
     _env(universe, config_dir, tmp_path / "empty", monkeypatch)
     from maia.dashboard.app import create_app
@@ -122,4 +155,6 @@ def test_page_without_data(universe, config_dir, tmp_path, monkeypatch):
     assert page.date_bounds("USD_SOFR", "fwd", None, None, None) == (None, None, None)
     _, _, rows, status, _, _ = page.update_main("USD_SOFR", "fwd", None, "1M")
     assert rows == [] and "maia ratesrv refresh" in str(status)
-    assert page.update_history(None, [], "USD_SOFR", "fwd", None).layout.annotations[0].text == "Select a tenor"
+    assert page.update_history(None, [], "USD_SOFR", "fwd", None).layout.annotations[0].text == "Select a point"
+    assert page.fly_points([], None, None, None)[1] is None
+    assert "No PCA hedge ratios" in str(page.update_fly("1Y", "2Y", "3Y", 10_000, None, "USD_SOFR", "par")[0])

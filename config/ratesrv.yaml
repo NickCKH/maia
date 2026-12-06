@@ -26,6 +26,21 @@ pca:
   z_window: 261
   z_min_obs: 60
 
+# Fair-value curve the dashboard measures rich/cheap against (maia/analytics/nss.py).
+#   model: nss -> a Nelson-Siegel-Svensson curve fitted each day to the zero rates bootstrapped from that
+#                 day's par swaps (that day only, no window). Fair par rates and fair forwards come from
+#                 the fitted curve, so both views agree.
+#   model: pca -> the rolling PCA's 3-factor rebuild (pca: above).
+# The rolling PCA runs either way: its raw PC1/PC2 eigenvectors set the hedge ratios of the PCA flies.
+fair_value:
+  model: nss
+  tau_min: 0.25      # years: grid of the two NSS decays (geometric, tau_points points)
+  tau_max: 30
+  tau_points: 30
+  min_ratio: 1.5     # tau2 >= 1.5 x tau1 (similar decays make the two humps collinear and unstable)
+  stickiness: 0.002  # cost of moving the decays from the previous day: keeps the fitted shape from jumping
+                     # between near-equal fits (0 = refit freely; on SOFR the decays then jump on ~1 day in 5)
+
 # Forward curve built from the par swaps (maia/analytics/forwards.py), with the same rolling PCA run on
 # it. It appears as the "Forwards" view on the RatesRV page.
 #   grid: nodes  -> one forward between each pair of quoted tenors: 1y1y .. 9y1y, 10y2y, 12y3y, 15y5y,

@@ -34,6 +34,8 @@ class PCAFit:
     mean: np.ndarray         # (N,) window mean per tenor, percent
     loadings: np.ndarray     # (N, N) orthonormal columns: level, slope, curvature, then eigenvectors
     eigenvalues: np.ndarray  # (N,) each column's variance, percent^2 (sums to the total variance)
+    eigvecs: np.ndarray | None = None  # (N, N) raw eigenvectors by variance (PC1 first), largest entry +;
+    #                                    used for hedge ratios, which only depend on the span of PC1, PC2
 
     @property
     def explained(self) -> np.ndarray:
@@ -131,7 +133,9 @@ def fit_pca(window: np.ndarray, n_track: int = 3, maturities=None, prev: np.ndar
     rest = evecs[:, k:] * np.where(evecs[np.argmax(np.abs(evecs[:, k:]), axis=0), np.arange(k, evecs.shape[1])]
                                    < 0, -1.0, 1.0)
     var_f = np.einsum("ij,ik,kj->j", F, cov, F).clip(0.0)
-    return PCAFit(mean=mean, loadings=np.column_stack([F, rest]), eigenvalues=np.concatenate([var_f, evals[k:]]))
+    raw = evecs * np.where(evecs[np.argmax(np.abs(evecs), axis=0), np.arange(evecs.shape[1])] < 0, -1.0, 1.0)
+    return PCAFit(mean=mean, loadings=np.column_stack([F, rest]), eigenvalues=np.concatenate([var_f, evals[k:]]),
+                  eigvecs=raw)
 
 
 def rebuild(rates: np.ndarray, fit: PCAFit, n_factors: int = 3) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -149,7 +153,19 @@ class RollingPCA:
     z: pd.DataFrame          # date x tenor, residual z-score vs its own point-in-time history
     scores: pd.DataFrame     # date x PC1..PCk, bp, relative to the window mean
     explained: pd.DataFrame  # date x PC1..PC5, share of variance
-    loadings: pd.DataFrame   # long: date, pc, tenor, loading
+    loadings: pd.DataFrame   # long: date, pc, tenor, loading (level / slope / curvature, aligned)
+    eig: pd.DataFrame | None = None  # long: date, pc, tenor, loading (raw top eigenvectors, for hedges)
+
+
+def _long(dates: pd.DatetimeIndex, tenors: list[str], arr: np.ndarray) -> pd.DataFrame:
+    """(date, tenor, pc) array -> long frame. C-order flattening walks pc fastest, then tenor, then date."""
+    m, n, k = arr.shape
+    return pd.DataFrame({
+        "date": np.repeat(dates.to_numpy(), n * k),
+        "tenor": np.tile(np.repeat(tenors, k), m),
+        "pc": np.tile(pc_names(k), m * n),
+        "loading": arr.reshape(m * n * k),
+    })
 
 
 def pc_names(k: int) -> list[str]:
@@ -175,6 +191,7 @@ def rolling_pca(panel: pd.DataFrame, window: int = 261, n_factors: int = 3, z_wi
     scores = np.empty((m, n_factors))
     explained = np.empty((m, n_exp))
     loads = np.empty((m, n, n_factors))
+    eigs = np.empty((m, n, n_factors))
     prev = None
     for i in range(m):
         t = window - 1 + i
@@ -184,19 +201,14 @@ def rolling_pca(panel: pd.DataFrame, window: int = 261, n_factors: int = 3, z_wi
         fair[i], resid[i], scores[i] = f, e * BP, y * BP
         explained[i] = fit.explained[:n_exp]
         loads[i] = fit.loadings[:, :n_factors]
+        eigs[i] = fit.eigvecs[:, :n_factors]
 
     pcs = pc_names(n_factors)
     resid_df = pd.DataFrame(resid, index=dates, columns=tenors)
     roll = resid_df.rolling(z_window, min_periods=z_min_obs)
     sd = roll.std()
     z = (resid_df - roll.mean()) / sd.where(sd > 1e-9)
-    # loads is (date, tenor, pc); flattening in C order walks pc fastest, then tenor, then date
-    long = pd.DataFrame({
-        "date": np.repeat(dates.to_numpy(), n * n_factors),
-        "tenor": np.tile(np.repeat(tenors, n_factors), m),
-        "pc": np.tile(pcs, m * n),
-        "loading": loads.reshape(m * n * n_factors),
-    })
+    long = _long(dates, tenors, loads)
     return RollingPCA(
         fair=pd.DataFrame(fair, index=dates, columns=tenors),
         resid=resid_df,
@@ -204,6 +216,7 @@ def rolling_pca(panel: pd.DataFrame, window: int = 261, n_factors: int = 3, z_wi
         scores=pd.DataFrame(scores, index=dates, columns=pcs),
         explained=pd.DataFrame(explained, index=dates, columns=pc_names(n_exp)),
         loadings=long,
+        eig=_long(dates, tenors, eigs),
     )
 
 

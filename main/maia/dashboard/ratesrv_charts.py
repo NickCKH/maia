@@ -59,7 +59,7 @@ def bar_colour(resid: float, z: float) -> str:
 
 
 def curve_figure(snap: pd.DataFrame, curve_name: str, then: pd.Series | None = None,
-                 then_label: str = "", view: str = "par") -> go.Figure:
+                 then_label: str = "", view: str = "par", model: str = "NSS") -> go.Figure:
     if snap.empty:
         return empty_figure("No curve data")
     day = snap.attrs.get("date")
@@ -69,7 +69,7 @@ def curve_figure(snap: pd.DataFrame, curve_name: str, then: pd.Series | None = N
         fig.add_trace(go.Scatter(x=x, y=then.reindex(snap["tenor"]).to_numpy(), mode="lines", name=then_label,
                                  line=dict(color=THEN, width=1.5, dash="dot"),
                                  hovertemplate="%{y:.3f}%<extra>" + then_label + "</extra>"))
-    fig.add_trace(go.Scatter(x=x, y=snap["fair"], mode="lines", name="3-PC fair value",
+    fig.add_trace(go.Scatter(x=x, y=snap["fair"], mode="lines", name=f"{model} fair value",
                              line=dict(color=FAIR, width=2, dash="dash"),
                              hovertemplate="%{y:.3f}%<extra>Fair</extra>"))
     fig.add_trace(go.Scatter(x=x, y=snap["rate"], mode="lines+markers", name="Actual",
@@ -86,7 +86,7 @@ def curve_figure(snap: pd.DataFrame, curve_name: str, then: pd.Series | None = N
     return _legend(_layout(fig, height=360))
 
 
-def residual_figure(snap: pd.DataFrame) -> go.Figure:
+def residual_figure(snap: pd.DataFrame, model: str = "NSS") -> go.Figure:
     if snap.empty:
         return empty_figure("No residuals")
     colours = [bar_colour(r, z) for r, z in zip(snap["resid"], snap["z"], strict=True)]
@@ -100,7 +100,7 @@ def residual_figure(snap: pd.DataFrame) -> go.Figure:
     fig.add_hline(y=0, line=dict(color=theme.MUTED, width=1))
     fig.update_xaxes(type="category", tickfont=dict(size=10))
     fig.update_yaxes(title=dict(text="Residual (bp)   ↑ cheap · ↓ rich", font=dict(size=10, color=theme.MUTED)))
-    _title(fig, "Actual − 3-PC fair value · label = z-score · colour at |z| ≥ 1, strong at ≥ 2")
+    _title(fig, f"Actual − {model} fair value · label = z-score · colour at |z| ≥ 1, strong at ≥ 2")
     fig = _layout(fig, height=360)
     fig.update_layout(hovermode="closest", bargap=0.25)
     return fig
@@ -134,6 +134,38 @@ def history_figure(resid: pd.Series, z: pd.Series, tenor: str, z_window: int, z_
     fig.update_yaxes(title=dict(text="Residual (bp)", font=dict(size=10, color=theme.MUTED)), row=1, col=1)
     fig.update_yaxes(title=dict(text="z", font=dict(size=10, color=theme.MUTED)), row=2, col=1)
     _title(fig, f"{tenor} residual, point-in-time · bands = rolling {z_window}d mean ± σ")
+    return _legend(_layout(fig, height=420))
+
+
+def fly_figure(s: pd.DataFrame, label: str, z_window: int, asof: pd.Timestamp | None = None) -> go.Figure:
+    """The PCA fly's fair-value dislocation over time (bp per unit belly DV01) with ±1σ/±2σ bands, and
+    its z-score below."""
+    hidden = int(s["hidden"].sum()) if "hidden" in s else 0
+    v = s["value"].where(~s["hidden"]).dropna() if hidden else (s["value"].dropna() if not s.empty
+                                                                else pd.Series(dtype=float))
+    if v.empty:
+        return empty_figure("No fly history (need PCA hedge ratios for these points)")
+    roll = v.rolling(z_window, min_periods=max(20, z_window // 4))
+    mu, sd = roll.mean(), roll.std()
+    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.62, 0.38], vertical_spacing=0.06)
+    for k, fill in ((2, BAND_2), (1, BAND_1)):
+        fig.add_trace(go.Scatter(x=v.index, y=mu + k * sd, mode="lines", line=dict(width=0), showlegend=False,
+                                 hoverinfo="skip"), row=1, col=1)
+        fig.add_trace(go.Scatter(x=v.index, y=mu - k * sd, mode="lines", line=dict(width=0), fill="tonexty",
+                                 fillcolor=fill, name=f"±{k}σ", hoverinfo="skip"), row=1, col=1)
+    fig.add_trace(go.Scatter(x=v.index, y=v, mode="lines", name="Fly dislocation", line=dict(color=ACTUAL, width=1.6),
+                             hovertemplate="%{y:+.2f} bp<extra>Fly</extra>"), row=1, col=1)
+    fig.add_trace(go.Scatter(x=s.index, y=s["z"], mode="lines", name="z-score", line=dict(color=FAIR, width=1.4),
+                             hovertemplate="%{y:+.2f}<extra>z</extra>"), row=2, col=1)
+    for level, dash in ((0, "solid"), (1, "dot"), (-1, "dot"), (2, "dash"), (-2, "dash")):
+        fig.add_hline(y=level, line=dict(color=theme.MUTED, width=1, dash=dash), row=2, col=1)
+    if asof is not None:
+        fig.add_vline(x=asof, line=dict(color=theme.FONT_COLOR, width=1, dash="dot"))
+    fig.update_yaxes(title=dict(text="bp per unit belly DV01", font=dict(size=10, color=theme.MUTED)), row=1, col=1)
+    fig.update_yaxes(title=dict(text="z", font=dict(size=10, color=theme.MUTED)), row=2, col=1)
+    note = f" · {hidden} day{'s' if hidden != 1 else ''} hidden (wings couldn't hedge, leverage > 10x)" \
+        if hidden else ""
+    _title(fig, f"{label} · fair-value dislocation with each day's PCA weights{note}")
     return _legend(_layout(fig, height=420))
 
 

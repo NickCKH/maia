@@ -6,7 +6,10 @@ Output, per curve and view, in data/ratesrv/pca/ (<NAME> = <CURVE> for par, <CUR
   <NAME>_z.parquet          date x point, residual z-score vs its own point-in-time history
   <NAME>_scores.parquet     date x PC, factor scores (bp vs the window mean)
   <NAME>_explained.parquet  date x PC1..PC5, share of variance
-  <NAME>_loadings.parquet   long: date, tenor, pc, loading
+  <NAME>_loadings.parquet   long: date, tenor, pc, loading (level / slope / curvature, aligned)
+  <NAME>_eig.parquet        long: date, tenor, pc, loading (raw top-3 eigenvectors: PCA fly hedge ratios)
+The PCA's own fair value / residual / z are kept here; the dashboard's fair value is the model chosen by
+`fair_value.model` (NSS by default), written by maia.ratesrv.fair to data/ratesrv/fair/.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ from maia.ratesrv.data import read_panel, rv_dir
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("fair", "resid", "z", "scores", "explained", "loadings")
+KINDS = ("fair", "resid", "z", "scores", "explained", "loadings", "eig")
 
 
 def pca_path(curve: str, kind: str, data_dir: Path | str | None = None, view: str = "par") -> Path:
