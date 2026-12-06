@@ -28,6 +28,20 @@ python -m venv .venv
 .venv\Scripts\pytest -q
 ```
 
+This gives you the full dashboard (`maia serve`, then open http://127.0.0.1:6777). With no data, each
+page says which command fills it.
+
+To pull live data on a machine with a Bloomberg terminal, install the Bloomberg extras and run the
+refresh commands:
+
+```
+.venv\Scripts\pip install --index-url=https://blpapi.bloomberg.com/repository/releases/python/simple/ blpapi
+.venv\Scripts\pip install -e .[bloomberg]
+maia refresh                 # screener (PSMMT): daily + 30min
+maia seasonality refresh     # seasonality store
+maia ratesrv refresh         # Rates RV curves
+```
+
 Released under the MIT licence (see `LICENSE`).
 
 ## Repo layout

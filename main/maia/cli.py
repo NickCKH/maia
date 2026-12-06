@@ -97,10 +97,18 @@ def cmd_ratesrv(args) -> int:
 
 
 def cmd_backtest(args) -> int:
-    from pathlib import Path
+    """Run a backtest; missing data ends with a one-line message instead of a traceback."""
+    try:
+        return _backtest_flies(args) if args.strategy == "flies" else _backtest_psmmt(args)
+    except ValueError as exc:
+        hint = "maia ratesrv refresh" if args.strategy == "flies" else "maia refresh"
+        logger.error("Backtest stopped: %s", exc)
+        print(f"No data to backtest ({exc}). Pull it first with `{hint}` (needs a Bloomberg terminal).")
+        return 1
 
-    if args.strategy == "flies":
-        return _backtest_flies(args)
+
+def _backtest_psmmt(args) -> int:
+    from pathlib import Path
 
     from maia.backtest.psmmt import SECTION_ORDER, BacktestParams, run_backtest, section_summary, with_lag
     from maia.backtest.report import usd, write_report

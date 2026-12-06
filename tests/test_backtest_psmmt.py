@@ -180,3 +180,7 @@ def test_cli_backtest(universe, config_dir, tmp_path, monkeypatch, capsys):
     assert len(files) == 3 and files[0].endswith(".html")
     assert any(f.endswith("_trades.parquet") for f in files) and any(f.endswith("_daily.parquet") for f in files)
     assert "Report:" in capsys.readouterr().out
+    # with no data the command ends with a one-line hint, not a traceback
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path / "empty")
+    assert cli.main(["backtest", "psmmt", "--out", str(out), "--no-open"]) == 1
+    assert "maia refresh" in capsys.readouterr().out
