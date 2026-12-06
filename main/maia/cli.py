@@ -99,6 +99,9 @@ def cmd_ratesrv(args) -> int:
 def cmd_backtest(args) -> int:
     from pathlib import Path
 
+    if args.strategy == "flies":
+        return _backtest_flies(args)
+
     from maia.backtest.psmmt import SECTION_ORDER, BacktestParams, run_backtest, section_summary, with_lag
     from maia.backtest.report import usd, write_report
     from maia.data import store
@@ -107,7 +110,7 @@ def cmd_backtest(args) -> int:
     setup_logging("backtest")
     universe = load_universe()
     prices = store.load_prices(universe, "daily")
-    params = BacktestParams(years=args.years, threshold=args.threshold, lag=args.lag, entry=args.entry,
+    params = BacktestParams(years=args.years or 2.0, threshold=args.threshold, lag=args.lag, entry=args.entry,
                             drop=args.drop if args.drop > 0 else None)
     logger.info("=== PSMMT backtest: %gy, entry %s %g, drop %s, lag %d ===", params.years, params.entry,
                 params.threshold, params.drop, params.lag)
@@ -124,6 +127,41 @@ def cmd_backtest(args) -> int:
         if r["assets"]:
             print(f"{s:20s} P&L {usd(r['total_pnl']):>12s} | {r['trades']:4d} trades | hit {r['hit_rate']:.0%} | "
                   f"avg Sharpe {r['avg_sharpe']:+.2f}")
+    print(f"Report: {path}")
+    if not args.no_open:
+        webbrowser.open(path.resolve().as_uri())
+    return 0
+
+
+def _backtest_flies(args) -> int:
+    from pathlib import Path
+
+    from maia.backtest.flies import SCHEMES, FlyParams, prepare, sensitivity, simulate, summary
+    from maia.backtest.fly_report import write_report
+    from maia.backtest.report import usd
+    from maia.ratesrv.config import load_config
+    from maia.universe import load_universe
+
+    setup_logging("backtest")
+    cfg = load_config(load_universe())
+    params = FlyParams(years=args.years or 5.0, z_entry=args.z, lag=args.lag,
+                       max_half_life=args.half_life if args.half_life > 0 else None)
+    logger.info("=== Forward-fly backtest: %gy, |score| >= %g, half-life <= %s, lag %d ===", params.years,
+                params.z_entry, params.max_half_life, params.lag)
+    data = prepare(cfg)
+    res = simulate(data, params)
+    lagged = simulate(data, FlyParams(**{**params.__dict__, "lag": params.lag + 1}))
+    grid = None if args.no_grid else sensitivity(data, params)
+    out = Path(args.out) if args.out else settings.DATA_DIR / "backtests"
+    stem = f"flies_{res.end:%Y%m%d}_z{params.z_entry:g}_hl{params.max_half_life or 0:g}" + \
+        (f"_lag{params.lag}" if params.lag else "")
+    path = write_report(res, out / f"{stem}.html", lagged, grid)
+    if len(res.trades):
+        res.trades.to_parquet(out / f"{stem}_trades.parquet")
+    for s in SCHEMES:
+        m = summary(res, s)
+        print(f"{s.upper():4s} {m['trades']:3d} trades | gross {usd(m['total_pnl']):>10s} | net@0.2bp "
+              f"{usd(m['net@0.2bp']):>10s} | hit {m['hit_rate']:.0%}")
     print(f"Report: {path}")
     if not args.no_open:
         webbrowser.open(path.resolve().as_uri())
@@ -178,8 +216,14 @@ def main(argv: list[str] | None = None) -> int:
     q.set_defaults(func=cmd_ratesrv)
 
     b = sub.add_parser("backtest", help="Backtest a signal and write a standalone HTML report (data/backtests)")
-    b.add_argument("strategy", choices=["psmmt"], help="psmmt = momentum grade >= threshold, trade the trend")
-    b.add_argument("--years", type=float, default=2.0, help="Backtest window ending on the latest close")
+    b.add_argument("strategy", choices=["psmmt", "flies"],
+                   help="psmmt = momentum grade >= threshold, trade the trend; flies = SOFR forward flies on NSS "
+                        "residual z-scores, PCA- vs NSS-weighted")
+    b.add_argument("--years", type=float, default=None,
+                   help="Backtest window ending on the latest close (default: psmmt 2, flies 5)")
+    b.add_argument("--z", type=float, default=5.0, help="flies: |z belly - z wings| needed to enter")
+    b.add_argument("--half-life", type=float, default=15.0, help="flies: max half-life in days (0 = no filter)")
+    b.add_argument("--no-grid", action="store_true", help="flies: skip the sensitivity grid")
     b.add_argument("--threshold", type=float, default=80.0, help="Momentum grade that opens a trade")
     b.add_argument("--entry", choices=["cross", "level"], default="cross",
                    help="cross = open when the grade crosses the threshold at a close; level = hold while above it")

@@ -60,7 +60,9 @@ maia/
 │   │   └── refresh.py          Incremental pull: only fetch what is missing, merge, save
 │   ├── backtest/               Signal backtests, separate from the screener (the dashboard never imports it)
 │   │   ├── psmmt.py            Momentum-grade strategy: point-in-time grades, trades, daily P&L, metrics
-│   │   └── report.py           Standalone HTML results report
+│   │   ├── report.py           Standalone HTML results report
+│   │   ├── flies.py            SOFR forward flies: NSS-residual signal, PCA/NSS weights, half-life filter
+│   │   └── fly_report.py       HTML report for the fly backtest
 │   ├── analytics/              Pure pandas/numpy functions, no Dash imports, unit-tested
 │   │   ├── stats.py            z-scores, period changes
 │   │   ├── macd.py             compute_macd, detect_crossovers
@@ -348,6 +350,29 @@ dashboard never import.
   * max drawdown, profit factor, average win and loss, average days held, time in market
   * long and short P&L, and the P&L if each trade executed one close later
   * cumulative P&L, P&L by asset, a per-asset table and the full trade log
+
+## Forward-fly backtest
+
+`maia backtest flies` backtests SOFR forward flies on NSS residuals and writes
+`data/backtests/flies_<last date>_z<..>_hl<..>.html` with the trades. Options: `--years 5`, `--z 5`,
+`--half-life 15` (0 = no filter), `--lag 0`, `--no-grid`, `--out`, `--no-open`. The code is in
+`backtest/flies.py` and `backtest/fly_report.py`.
+
+* **Data.** The raw par swaps go through the real-time bad-print filter, so there's no hindsight.
+  Forwards are built on the node grid. A daily NSS fit gives the residuals, and each point's z-score
+  is taken against its own history. A rolling PCA gives the raw PC1 and PC2.
+* **Flies and weights.** The flies are every three adjacent forwards. Weights are fixed at entry, in
+  one of two schemes:
+  * **PCA**: neutral to the day's raw PC1 and PC2
+  * **NSS**: neutral to the NSS level and slope factors (b0, b1)
+* **Signal.** The score is z(belly) − z(left) − z(right), and a trade opens when |score| ≥ `--z`.
+  Before entering, the fly's residual (with today's weights) is fitted with an AR(1) over the past
+  261 days, and its half-life must be ≤ `--half-life`.
+* **Exit.** The trade closes when the fly's residual is back at its mean, or after 2 × the half-life
+  (at most 30 days).
+* **P&L and report.** P&L is gross, from the forward-rate moves. Net P&L charges the par-swap
+  replication × bid/offer. The report shows both schemes side by side, a threshold × half-life cap ×
+  entry-lag grid, and the results by fly and by trade.
 
 ## Conventions
 
