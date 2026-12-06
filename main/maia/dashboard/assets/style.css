@@ -1,0 +1,212 @@
+/* Served automatically by Dash from the assets/ folder. */
+:root {
+  --accent: #37474F;
+  --page-bg: #F2F3F5;
+  --paper-bg: #FFFFFF;
+  --font-color: #263238;
+  --muted: #90A4AE;
+  --border: #E0E4E8;
+}
+
+body {
+  margin: 0;
+  background: var(--page-bg);
+  color: var(--font-color);
+  font-family: Poppins, "Segoe UI", sans-serif;
+  font-size: 12px;
+}
+
+.maia-header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 10px 20px;
+  background: var(--accent);
+  color: #fff;
+}
+.maia-title { font-size: 20px; font-weight: 600; letter-spacing: 0.5px; }
+/* Section buttons beside the title: PSMMT (screener) and Seasonality (opens its own window) */
+.maia-nav { display: flex; gap: 8px; }
+.maia-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid #78909C;
+  border-radius: 4px;
+  background: transparent;
+  color: #ECEFF1;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.maia-nav-btn:hover { background: rgba(255, 255, 255, 0.12); border-color: #CFD8DC; color: #fff; }
+
+.maia-page { padding: 12px 20px 24px; }
+
+.maia-panel {
+  background: var(--paper-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.maia-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 18px;
+  margin-bottom: 10px;
+}
+.maia-control label.maia-label {
+  display: block;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+/* Dash 4 wraps dcc.Input in .dash-input-container (which owns the border and width) */
+.maia-control .dash-input-container {
+  width: 300px;
+  min-width: 300px;
+  box-sizing: border-box;
+}
+.maia-control .dash-input-container input {
+  width: 100%;
+  font-family: inherit;
+  font-size: 12px;
+}
+.maia-radio label { margin-right: 10px; cursor: pointer; }
+.maia-radio input { margin-right: 4px; accent-color: var(--accent); }
+
+/* Refresh button (next to the Data filter) and its status line */
+.maia-refresh { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.maia-btn {
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.maia-btn:hover:not(:disabled) { background: #263238; }
+.maia-btn:disabled { background: #B0BEC5; border-color: #B0BEC5; cursor: progress; }
+.maia-refresh-status { font-size: 10px; min-height: 12px; color: var(--muted); white-space: nowrap; }
+.maia-refresh-status .busy { color: var(--accent); }
+.maia-refresh-status .fresh { color: #2E7D32; }
+.maia-refresh-status .stale { color: #E65100; }
+
+.maia-status { margin-left: auto; text-align: right; font-size: 11px; color: var(--muted); }
+.maia-status .stale { color: #E65100; font-weight: 500; }
+.maia-status .fresh { color: #2E7D32; font-weight: 500; }
+
+/* Time slicer between the table and the detail panel: one compact row, label left, slider right */
+.maia-slicer { margin-top: 10px; padding: 2px 40px 2px 12px; display: flex; align-items: center; gap: 20px; }
+.maia-slicer-head { display: flex; flex-direction: column; gap: 1px; min-width: 215px; }
+.maia-slicer-head .maia-label { margin: 0; font-size: 9px; text-transform: uppercase; letter-spacing: 0.6px;
+  color: var(--muted); }
+.maia-range-text { font-size: 11px; font-weight: 500; white-space: nowrap; }
+.maia-slicer-track { flex: 1; min-width: 0; }
+
+/* Dash 4 slider internals, tightened: room above the track for the small knob tooltips, below for
+   the month marks */
+.maia-slicer .dash-slider-root,
+.maia-slicer .dash-slider-root.has-marks { padding: 17px 0 13px 0; height: 8px; }
+.maia-slicer .dash-slider-track { height: 3px; }
+.maia-slicer .dash-slider-thumb { width: 11px; height: 11px; border-width: 2px; --radix-slider-thumb-width: 11px; }
+.maia-slicer .dash-slider-mark { font-size: 9px; height: 9px; line-height: 9px; color: var(--muted); }
+.maia-slicer .dash-slider-mark:before { height: 4px; width: 3px; }
+.maia-slicer .dash-slider-tooltip {
+  font-size: 9px;
+  line-height: 1.1;
+  white-space: nowrap;
+  padding: 2px 5px;
+  border-radius: 3px;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.18);
+}
+
+.maia-detail { display: grid; grid-template-columns: 240px 1fr; gap: 10px; margin-top: 10px; }
+
+.maia-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 2px; }
+.maia-card-head .maia-card-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.maia-btn-sm { height: 22px; padding: 0 8px; font-size: 10px; }
+.maia-card-title { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+.maia-card-sub { color: var(--muted); font-size: 11px; margin-bottom: 10px; }
+.maia-card-total { font-size: 34px; font-weight: 600; line-height: 1.1; }
+.maia-card-row { display: flex; justify-content: space-between; padding: 4px 0; border-top: 1px solid var(--border); }
+.maia-card-row span:first-child { color: var(--muted); }
+
+/* Segmented toggle (Full month | Half month): RadioItems whose labels look like joined buttons */
+.maia-toggle, .maia-toggle .dash-options-list { display: inline-flex; flex-wrap: nowrap; gap: 0; }
+.maia-toggle label {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  margin: 0;
+  border: 1px solid var(--accent);
+  background: var(--paper-bg);
+  color: var(--accent);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+/* Every button keeps its full border; the second overlaps the first by 1px so the shared edge is one line */
+.maia-toggle label + label { margin-left: -1px; }
+.maia-toggle label:first-child { border-radius: 4px 0 0 4px; }
+.maia-toggle label:last-child { border-radius: 0 4px 4px 0; }
+.maia-toggle .dash-options-list-option-wrapper { width: 0; overflow: hidden; }
+.maia-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.maia-toggle label.selected,
+.maia-toggle label:has(input:checked) { background: var(--accent); color: #fff; }
+
+/* Seasonality filter bar: one row; the status sits beside the toggle, two small lines in the
+   buttons' 28px height, so it never makes the bar taller */
+.maia-seas-controls { flex-wrap: nowrap; gap: 14px; }
+.maia-seas-search .maia-control .dash-input-container { width: 190px; min-width: 190px; }
+.maia-toggle-row { display: flex; align-items: center; gap: 10px; height: 28px; }
+.maia-seas-status { font-size: 10px; line-height: 13px; color: var(--muted); white-space: nowrap; }
+.maia-seas-status .stale { color: #E65100; font-weight: 500; }
+
+/* Season picker at the top of the seasonality card */
+.maia-card-period { margin-bottom: 10px; font-size: 12px; }
+
+/* Seasonality page: heatmap + yearly bars side by side under the card / paths row */
+.maia-seas-lower { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+
+/* RatesRV page: two charts per row, the scores strip full width */
+.maia-rv-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.maia-rv-full { margin-top: 10px; }
+.maia-rv-grid .ag-center-cols-viewport,
+.maia-rv-grid .ag-layout-auto-height .ag-center-cols-viewport { min-height: 0 !important; }
+.maia-rv-date .SingleDatePickerInput, .maia-rv-date .DateInput_input { height: 28px; font-family: inherit;
+  font-size: 12px; padding: 0 8px; }
+
+/* Analytics window */
+.maia-an-section { margin-bottom: 12px; }
+.maia-an-title { font-size: 18px; font-weight: 600; margin-bottom: 2px; }
+.maia-an-basket { font-size: 14px; font-weight: 600; margin: 2px 0 6px; }
+.maia-muted { color: var(--muted); font-weight: 400; }
+.maia-analytics-grid .ag-header-group-cell-label { justify-content: center; font-weight: 600; }
+/* autoHeight grids: drop AG Grid's reserved "no rows" min-height so one-row tables stay compact */
+.maia-analytics-grid .ag-center-cols-viewport,
+.maia-analytics-grid .ag-center-cols-container,
+.maia-analytics-grid .ag-layout-auto-height .ag-center-cols-viewport,
+.maia-analytics-grid .ag-layout-auto-height .ag-center-cols-container { min-height: 0 !important; }
+
+.ag-theme-alpine {
+  --ag-font-family: Poppins, "Segoe UI", sans-serif;
+  --ag-font-size: 12px;
+  --ag-cell-horizontal-padding: 10px;
+}

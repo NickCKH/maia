@@ -1,0 +1,26 @@
+# Local data, logs and environments (never committed). Anchored with a leading / so the code package
+# main/maia/data/ is NOT ignored.
+/data/
+/logs/
+.venv/
+.env
+
+# Market data never leaves this machine (Bloomberg terms), whatever its format
+*.parquet
+*.csv
+*.xlsx
+
+# Python build / tool caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.spyproject/
+Thumbs.db

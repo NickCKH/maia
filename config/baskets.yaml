@@ -1,0 +1,15 @@
+# Peer baskets for the Analytics window. The selected asset is compared against every member of
+# every basket (excluding itself) on beta / correlation / DTW.
+#
+#   name    - table title
+#   types   - asset types (asset_types.yaml) whose assets all belong to the basket, so new assets
+#             join automatically
+#   members - optional extra stems added by hand (any type)
+
+baskets:
+  - {name: Rates,     types: [RATES]}
+  - {name: Curve,     types: [CURVE]}
+  - {name: FX OR,     types: [FX]}
+  - {name: FX Points, types: [FX_POINTS]}
+  - {name: Equities,  types: [INDEX]}
+  - {name: Commods,   types: [COMDTY]}

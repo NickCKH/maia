@@ -1,0 +1,60 @@
+# Rates RV (PCA rich/cheap by tenor): `maia ratesrv refresh` (pull + build) / `maia ratesrv build`.
+# Each curve below is pulled tenor by tenor into its own daily store (data/ratesrv/daily/<CURVE>_<TENOR>.parquet),
+# separate from the screener's store. `build` turns the store into one clean date x tenor panel per curve
+# (data/ratesrv/curves/<CURVE>.parquet). The PCA, signals and backtest all read that panel.
+#
+# Rates are par swap rates in percent, as stored by Bloomberg. Moves are reported in bp (x100).
+
+# Daily history requested for a new tenor. SOFR OIS quotes on Bloomberg only start around 2018, so in
+# practice the panel starts when the latest-starting tenor does (the build log names that tenor).
+store_years: 10
+
+panel:
+  max_fill_days: 3        # a tenor missing for up to this many consecutive days carries its last close
+                          # forward. Longer gaps are not filled; those days are dropped from the panel
+  min_print_share: 0.5    # a day counts as a trading day only if at least this share of tenors printed
+  jump_bp: 25             # QC report: daily moves bigger than this are listed (data is not changed)
+  spike_bp: 8             # QC report: a tenor moving this much more than its neighbours, then reversing
+                          # the next day, is listed as a suspected bad print (data is not changed)
+
+# Rolling PCA on rate levels (maia/analytics/curve_pca.py). Each day: fit on the last `window` days,
+# rebuild the curve from the first `n_factors` PCs, residual = actual - rebuilt (bp, + = cheap).
+# z-scores compare each residual with the residuals actually computed on the previous `z_window` days.
+pca:
+  window: 261
+  n_factors: 3
+  z_window: 261
+  z_min_obs: 60
+
+# Forward curve built from the par swaps (maia/analytics/forwards.py), with the same rolling PCA run on
+# it. It appears as the "Forwards" view on the RatesRV page.
+#   grid: nodes  -> one forward between each pair of quoted tenors: 1y1y .. 9y1y, 10y2y, 12y3y, 15y5y,
+#                   20y5y, 25y5y. Every point is pinned by market quotes.
+#   grid: [1y1y, 2y1y, ...] -> an explicit list. Forwards between two quotes (e.g. 22y1y with quotes only
+#                   at 20Y and 25Y) are shaped by the interpolation, not the market. Add the missing
+#                   tenors to `curves` first if you want a full 1y grid.
+forwards:
+  enabled: true
+  grid: nodes
+
+# Tenor labels are <n>M or <n>Y. Columns are sorted by maturity, whatever the order here.
+curves:
+  USD_SOFR:
+    name: USD SOFR OIS
+    type: RATES
+    tenors:
+      1Y: USOSFR1 Curncy
+      2Y: USOSFR2 Curncy
+      3Y: USOSFR3 Curncy
+      4Y: USOSFR4 Curncy
+      5Y: USOSFR5 Curncy
+      6Y: USOSFR6 Curncy
+      7Y: USOSFR7 Curncy
+      8Y: USOSFR8 Curncy
+      9Y: USOSFR9 Curncy
+      10Y: USOSFR10 Curncy
+      12Y: USOSFR12 Curncy
+      15Y: USOSFR15 Curncy
+      20Y: USOSFR20 Curncy
+      25Y: USOSFR25 Curncy
+      30Y: USOSFR30 Curncy

@@ -1,0 +1,17 @@
+# Conventions per asset type. Every asset in assets.yaml must use one of these keys;
+# an unknown type is a startup error (no silent fallback).
+#
+#   change_mode - pct:  moves are relative, (b / a - 1) * 100, shown in %
+#                 diff: moves are absolute, (b - a) * diff_scale, shown in `unit`.
+#                       Use diff for anything quoted in rates/bp/points or that can cross zero.
+#   diff_scale  - multiplier for diff moves (rates are stored in percent, x100 -> bp)
+#   unit        - label for moves in the dashboard
+#   decimals    - decimals for the price column
+
+types:
+  FX:        {label: FX,        change_mode: pct,  unit: "%",  decimals: 4}
+  FX_POINTS: {label: FX Points, change_mode: diff, unit: pts,  decimals: 2, diff_scale: 1}
+  RATES:     {label: Rates,     change_mode: diff, unit: bp,   decimals: 3, diff_scale: 100}
+  CURVE:     {label: Curve,     change_mode: diff, unit: bp,   decimals: 2, diff_scale: 1}
+  INDEX:     {label: Index,     change_mode: pct,  unit: "%",  decimals: 2}
+  COMDTY:    {label: Comdty,    change_mode: pct,  unit: "%",  decimals: 2}

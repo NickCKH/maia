@@ -1,0 +1,42 @@
+# Seasonality scanner: `maia seasonality refresh` (pull + build) / `maia seasonality build`.
+# Grades every calendar month of every asset in the universe from -100 (strong downward
+# seasonality) to +100 (strong upward). The method is described in maia/analytics/seasonality.py.
+
+# Daily history kept in the seasonality store (data/seasonality/daily/<stem>.parquet). This is
+# separate from the screener's 5y daily / 30min store. 11 years covers 10 full seasons of every
+# month plus the 1-year beta lookback before the oldest one is mostly in place.
+store_years: 11
+
+grading:
+  history_years: 10        # seasons per month that are graded
+  recent_years: 5          # the last N years count `recent_weight` x in consistency/magnitude/benchmark
+  recent_weight: 2.0
+  recency_years: 3         # recency component window
+  recency_scores: {3: 1.0, 2: 0.5}   # years (of recency_years) moving the same way -> score
+  weights: {consistency: 30, recency: 20, magnitude: 20, benchmark: 30}
+  history_factor: {7: 1.0, 6: 0.9, 5: 0.8, 4: 0.6, 3: 0.4, 2: 0.2}   # years with data -> multiplier
+  ratio_floor: 0.5         # |season move / avg monthly move| at or below this scores 0
+  ratio_full: 1.5          # ... at or above this scores the full ±1
+  denom_min_months: 6      # fewer months in a calendar year -> use the trailing 12 months instead
+  beta_lookback: 252       # trading days before the season start used for the benchmark beta
+  beta_return_days: 5      # overlapping k-day returns (avoids Asia vs NY close mismatch)
+  beta_full_r2: 0.25       # full beta at R^2 >= this (corr 0.5); scaled down linearly below. null = off
+  max_close_gap_days: 7    # a month whose last close is further than this from month end = missing
+  shifts: [-2, -1, 1, 2]   # robustness: windows slid by these many trading days
+  robust_keep: 0.5         # a shifted grade must keep the sign and >= this share of the size
+
+# Benchmarks that are not in the screener universe. They are pulled into the seasonality store only.
+benchmark_assets:
+  - {stem: DXY, name: DXY, ticker: "DXY Curncy", type: FX}
+
+# Benchmark per asset type, with per-asset overrides. A stem that is its own
+# benchmark (USD_OR_2Y, USD_2s10s, SP) is graded without the benchmark component.
+benchmarks:
+  by_type:
+    FX: DXY
+    FX_POINTS: DXY
+    RATES: USD_OR_2Y
+    CURVE: USD_2s10s
+    INDEX: SP
+    COMDTY: SP
+  overrides: {}

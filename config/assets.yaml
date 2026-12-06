@@ -1,0 +1,77 @@
+# The asset universe. One entry per asset.
+#   stem   - file name / unique key (letters, digits, underscore)
+#   name   - display label in the dashboard
+#   ticker - Bloomberg ticker (used for both daily and intraday unless overridden)
+#   type   - a key from asset_types.yaml
+# Optional overrides: source (default bloomberg), daily_ticker, intraday_ticker,
+#   daily_field (default PX_LAST), bar_type (default TRADE).
+
+assets:
+
+  # --- FX ---
+  - {stem: USDCNH, name: "USDCNH", ticker: "USDCNH Curncy", type: FX}
+  - {stem: CNH6M, name: "CNH6M", ticker: "CNH+6M Curncy", type: FX}
+  - {stem: CNH12M, name: "CNH12M", ticker: "CNH+12M Curncy", type: FX}
+  - {stem: USDPHP, name: "USDPHP", ticker: "USDPHP Curncy", type: FX}
+  - {stem: PHP6M, name: "PHP6M", ticker: "PPN+6M Curncy", type: FX}
+  - {stem: PHP12M, name: "PHP12M", ticker: "PPN+12M Curncy", type: FX}
+  - {stem: USDKRW, name: "USDKRW", ticker: "USDKRW Curncy", type: FX}
+  - {stem: KRW6M, name: "KRW6M", ticker: "KWN+6M Curncy", type: FX}
+  - {stem: KRW12M, name: "KRW12M", ticker: "KWN+12M Curncy", type: FX}
+  - {stem: USDHKD, name: "USDHKD", ticker: "USDHKD Curncy", type: FX}
+
+  # --- FX_POINTS ---
+  - {stem: HKD1X3, name: "HKD1X3", ticker: ".HK1X3 U Index", type: FX_POINTS}
+  - {stem: HKD3X6, name: "HKD3X6", ticker: ".HK3X6 U Index", type: FX_POINTS}
+
+  # --- FX ---
+  - {stem: USDIDR, name: "USDIDR", ticker: "USDIDR Curncy", type: FX}
+  - {stem: IDR6M, name: "IDR6M", ticker: "IHN+6M Curncy", type: FX}
+  - {stem: IDR12M, name: "IDR12M", ticker: "IHN+12M Curncy", type: FX}
+  - {stem: USDINR, name: "USDINR", ticker: "USDINR Curncy", type: FX}
+  - {stem: INR6M, name: "INR6M", ticker: "IRN+6M Curncy", type: FX}
+  - {stem: INR12M, name: "INR12M", ticker: "IRN+12M Curncy", type: FX}
+  - {stem: USDTHB, name: "USDTHB", ticker: "USDTHB Curncy", type: FX}
+  - {stem: THB6M, name: "THB6M", ticker: "THB+6M Curncy", type: FX}
+
+  # --- RATES ---
+  - {stem: USD_OR_2Y, name: "USD OR 2Y", ticker: "USOSFR2 Curncy", type: RATES}
+  - {stem: USD_OR_5Y, name: "USD OR 5Y", ticker: "USOSFR5 Curncy", type: RATES}
+  - {stem: USD_OR_10Y, name: "USD OR 10Y", ticker: "USOSFR10 Curncy", type: RATES}
+  - {stem: USD_OR_20Y, name: "USD OR 20Y", ticker: "USOSFR20 Curncy", type: RATES}
+
+  # --- CURVE ---
+  - {stem: USD_1s3s, name: "USD 1s3s", ticker: ".U13 U Index", type: CURVE}
+  - {stem: USD_2s10s, name: "USD 2s10s", ticker: ".U210 U Index", type: CURVE}
+  - {stem: USD_2s5s10s, name: "USD 2s5s10s", ticker: ".U2510 U Index", type: CURVE}
+
+  # --- RATES ---
+  - {stem: KRW_OR_2Y, name: "KRW OR 2Y", ticker: "KWSWNI2 Curncy", type: RATES}
+  - {stem: KRW_OR_5Y, name: "KRW OR 5Y", ticker: "KWSWNI5 Curncy", type: RATES}
+  - {stem: KRW_OR_10Y, name: "KRW OR 10Y", ticker: "KWSWNI10 Curncy", type: RATES}
+  - {stem: KRW_OR_20Y, name: "KRW OR 20Y", ticker: "KWSWNI20 Curncy", type: RATES}
+
+  # --- CURVE ---
+  - {stem: KRW_1s3s, name: "KRW 1s3s", ticker: ".K13 U Index", type: CURVE}
+  - {stem: KRW_2s10s, name: "KRW 2s10s", ticker: ".K210 U Index", type: CURVE}
+  - {stem: KRW_2s5s10s, name: "KRW 2s5s10s", ticker: ".K2510 U Index", type: CURVE}
+
+  # --- RATES ---
+  - {stem: JPY_OR_2Y, name: "JPY OR 2Y", ticker: "JYSO2 Curncy", type: RATES}
+  - {stem: JPY_OR_5Y, name: "JPY OR 5Y", ticker: "JYSO5 Curncy", type: RATES}
+  - {stem: JPY_OR_10Y, name: "JPY OR 10Y", ticker: "JYSO10 Curncy", type: RATES}
+  - {stem: JPY_OR_20Y, name: "JPY OR 20Y", ticker: "JYSO20 Curncy", type: RATES}
+
+  # --- CURVE ---
+  - {stem: JPY_1s3s, name: "JPY 1s3s", ticker: ".J13 U Index", type: CURVE}
+  - {stem: JPY_2s10s, name: "JPY 2s10s", ticker: ".J210 U Index", type: CURVE}
+  - {stem: JPY_2s5s10s, name: "JPY 2s5s10s", ticker: ".J2510 U Index", type: CURVE}
+
+  # --- INDEX ---
+  - {stem: KOSPI, name: "KOSPI", ticker: "KMA Index", type: INDEX}
+  - {stem: HSTECH, name: "HSTECH", ticker: "HCTA Index", type: INDEX}
+  - {stem: EUROSTOXX, name: "EUROSTOXX", ticker: "VGA Index", type: INDEX}
+  - {stem: SP, name: "S&P", ticker: "ESA Index", type: INDEX}
+
+  # --- COMDTY ---
+  - {stem: BRENT, name: "BRENT", ticker: "COA Comdty", type: COMDTY}

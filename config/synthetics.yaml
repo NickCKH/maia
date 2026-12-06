@@ -1,0 +1,14 @@
+# Assets computed from other assets' legs instead of being pulled. Legs are combined on their
+# shared (inner-joined) index as sum(weight * leg). They behave like real rows in the screener.
+# History is only as long as the shortest leg.
+#
+# Example (commented out: USD 2s10s is already pulled as .U210 U Index). Rates are stored in
+# percent, so a rate spread is a percent difference; use type CURVE with diff_scale 1 only if
+# the result is in bp, otherwise a type with diff_scale 100.
+#
+#   - stem: USD_5s20s
+#     name: USD 5s20s
+#     type: RATES
+#     legs: [[USD_OR_20Y, 1], [USD_OR_5Y, -1]]
+
+synthetics: []
